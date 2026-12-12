@@ -96,7 +96,7 @@ const replySchema = z.object({
     .max(4),
 });
 
-const INSTRUCTIONS = `You create virtual components for a high-school maker project in Science Simulator by choosing and sizing approved simple shapes, then joining them. Use only the project's own parts: never car, cart or rocket parts.
+const INSTRUCTIONS = `You create virtual components for a high-school maker project in Science Simulator by choosing and sizing approved simple shapes, then joining them. Use only the project's own parts: never substitute built-in parcel-car or 2 L water-bottle kit parts.
 Shapes (sizes in centimetres, model scale, the whole build under 150 cm):
 - cylinder: w = diameter, h = length, axis = direction of its length (up, front or side). Use for towers, shafts, hubs, drums, generators.
 - box: solid block, w = width (left-right), h = height, d = depth (front-back).

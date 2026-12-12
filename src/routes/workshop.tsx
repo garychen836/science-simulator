@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { Scene, usePrefersReducedMotion } from "@/components/makerlab/Scene";
 import { LaunchDrawing, PartDrawing } from "@/components/makerlab/PartDrawing";
 import { WorkshopRunStage } from "@/components/makerlab/WorkshopRunStage";
+import { ModelNotes, RealCompare, RunCheck, StepGuide } from "@/components/makerlab/RunCheck";
 import { MAX_FORCE_N, MIN_FORCE_N } from "@/lib/physics";
 import {
   EMPTY_BUILD,
@@ -69,6 +70,7 @@ import { Input } from "@/components/ui/input";
 import { designCode } from "@/lib/launchpad";
 import { PROJECTS } from "@/lib/projects";
 import { simulateRocket, ROCKET_TARGET_M } from "@/lib/rocket";
+import { workshopSteps } from "@/lib/reflection";
 
 export const Route = createFileRoute("/workshop")({
   ssr: false,
@@ -332,6 +334,13 @@ function KitWorkshop() {
         <p className="mt-3 font-medium">
           <span className="text-muted-foreground">Your question:</span> {spec.question}
         </p>
+        <StepGuide
+          steps={workshopSteps({
+            built: phase === "experiment" && problems.length === 0,
+            runs,
+            explained: savedReason.trim().length > 0,
+          })}
+        />
       </section>
 
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(20rem,2fr)]">
@@ -938,17 +947,28 @@ function KitWorkshop() {
           <section className="mt-5">
             <WorkshopRunStage runs={runs} playKey={playKey} />
           </section>
+          {last && (
+            <div className="mt-5">
+              <RunCheck last={last} previous={previous} />
+            </div>
+          )}
+          <div className="mt-5">
+            <ModelNotes build={spec} />
+          </div>
           <section className="mt-5 rounded-xl border bg-card p-5">
             <h2 className="text-xl font-semibold">Explain what changed</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               Built-in hint:{" "}
               {rocket
                 ? "Keep pressure fixed and change only water fill. Which peak is higher?"
-                : "Keep every part fixed and change only the motor drive. Which run arrives sooner, and why?"}{" "}
-              No AI is needed for this activity.
+                : "Keep every part fixed and change only the motor drive. Which run arrives sooner, and why?"}
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Try this pattern: <strong>I changed</strong> … <strong>The result</strong> … (use the
+              run numbers) <strong>I think this happened because</strong> …
             </p>
             <Label htmlFor="workshop-reason" className="mt-4 block">
-              What did you change and observe?
+              What did you change, what happened, and why?
             </Label>
             <textarea
               id="workshop-reason"
@@ -1169,6 +1189,7 @@ function KitWorkshop() {
             </div>
           </div>
         )}
+        <RealCompare build={spec} rocket={rocket} />
       </section>
     </main>
   );

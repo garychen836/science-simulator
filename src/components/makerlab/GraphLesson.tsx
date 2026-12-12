@@ -57,6 +57,9 @@ import { PlanePanel } from "./PlanePanel";
 import { allowedPlane, type PlaneSettings } from "@/lib/flight";
 import { ThoughtBox } from "./Companion";
 import { ideasFromParts } from "@/lib/companion";
+import { RealWindPanel } from "./RealWindPanel";
+import { EvidenceProofPanel, ExportNotebookButton } from "./EvidenceProofPanel";
+import type { VerifiedProof } from "@/lib/evidence";
 
 const PREDICTIONS = ["faster", "the same", "slower"] as const;
 const v3 = z.tuple([z.number(), z.number(), z.number()]);
@@ -158,6 +161,7 @@ const SELECT = "min-w-0 flex-1 rounded-md border bg-card px-2 py-1 text-sm";
 export function GraphLesson({ id, project: base }: { id: string; project: GraphProject }) {
   const [own, setOwn] = useState<GraphProject | null>(null);
   const [asks, setAsks] = useState(0);
+  const [proof, setProof] = useState<VerifiedProof | null>(null);
   const project = own ?? base;
   const baseIds = base.components.map((c) => c.id);
   const partNames = project.components.map((c) => c.name);
@@ -337,6 +341,14 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
   const limits = aimLimits(k);
   const investigationOptions = (Object.entries(INVESTIGATION_VARIABLES) as [InvestigationVariable, string][]).filter(([key]) => key === 'wind' ? k.windMin < k.windMax : key === 'blade' ? k.bladeEdit && k.bladeMin < k.bladeMax : key === 'pitch' ? limits.pitchMin < limits.pitchMax : limits.yawMax > 0);
   const investigationVariable = investigationOptions.some(([key]) => key === s.investigationVariable) ? s.investigationVariable! : investigationOptions[0]?.[0] ?? 'wind';
+  const teacherLimitsText = [
+    `wind ${k.windMin}–${k.windMax} m/s`,
+    `blades ${k.bladeEdit ? `${k.bladeMin}–${k.bladeMax} cm` : `fixed at ${s.blade} cm`}`,
+    limits.pitchMin < limits.pitchMax ? `pitch ${limits.pitchMin}–${limits.pitchMax}°` : null,
+    limits.yawMax > 0 ? `angle to wind 0–${limits.yawMax}°` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const tune = (patch: Partial<Saved>) => set(allowedSettings(project, { ...s, ...patch }));
   const hasBlades = project.components.some((c) => c.shape === "blades");
   const bladeTuning = hasBlades && (
@@ -924,13 +936,7 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                     className="mt-2 rounded-lg border bg-card px-3 py-2 text-xs text-muted-foreground"
                     data-testid="teacher-limits"
                   >
-                    <strong className="text-foreground">Teacher limits:</strong> wind {k.windMin}–
-                    {k.windMax} m/s · blades{" "}
-                    {k.bladeEdit ? `${k.bladeMin}–${k.bladeMax} cm` : `fixed at ${s.blade} cm`}
-                    {limits.pitchMin < limits.pitchMax
-                      ? ` · pitch ${limits.pitchMin}–${limits.pitchMax}°`
-                      : ""}
-                    {limits.yawMax > 0 ? ` · angle to wind 0–${limits.yawMax}°` : ""}
+                    <strong className="text-foreground">Teacher limits:</strong> {teacherLimitsText}
                   </p>
                   <p className="mt-3 text-sm">1. Record a starting test. 2. Choose one variable and predict. 3. Change that variable and record another test. Live results remain visible while you explore.</p>
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -974,6 +980,11 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                       unit=" m/s"
                       note="changes the test"
                       onChange={(n) => tune({ wind: n })}
+                    />
+                    <RealWindPanel
+                      min={k.windMin}
+                      max={k.windMax}
+                      onUse={(n) => tune({ wind: n })}
                     />
                     {limits.yawMax > 0 && (
                       <Tune
@@ -1052,7 +1063,8 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                       <strong>Compare your last two tests:</strong> {compareInvestigation(last[0], last[1], investigationVariable, s.investigationOutcome ?? 'rpm', s.prediction).text}
                     </p>
                   )}
-                  {s.runs.length >= 2 && <Button className="mt-3" size="sm" variant="outline" onClick={() => set({ runs: [s.runs[s.runs.length - 1]!], prediction: null })}>Use latest test as a new starting point</Button>}
+                  <EvidenceProofPanel runs={s.runs} onVerified={setProof} />
+                  {s.runs.length >= 2 && <Button className="mt-3" size="sm" variant="outline" onClick={() => { setProof(null); set({ runs: [s.runs[s.runs.length - 1]!], prediction: null }); }}>Use latest test as a new starting point</Button>}
                   {k.targetRpm !== undefined && (
                     <p
                       className="mt-3 rounded-lg border p-3 text-sm"
@@ -1115,6 +1127,20 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <Button onClick={() => set({ phase: "real" })}>Make it real</Button>
+                <ExportNotebookButton
+                  title={project.title}
+                  grade={project.grade}
+                  objective={project.objective}
+                  teacherLimits={teacherLimitsText}
+                  prediction={s.prediction}
+                  runs={s.runs}
+                  proof={proof}
+                  explanation={s.reason}
+                  realObservation={s.observation}
+                  assumptions={
+                    !plane && rotor.generator ? [...ROTOR_ASSUMPTIONS, ...POWER_ASSUMPTIONS] : []
+                  }
+                />
                 <Button variant="outline" onClick={() => set({ phase: "assemble" })}>
                   Back to the build
                 </Button>
@@ -1173,6 +1199,25 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                 Saved only in this browser tab. The virtual test is a simplified model, so a real
                 build will not match it exactly.
               </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <ExportNotebookButton
+                  title={project.title}
+                  grade={project.grade}
+                  objective={project.objective}
+                  teacherLimits={teacherLimitsText}
+                  prediction={s.prediction}
+                  runs={s.runs}
+                  proof={proof}
+                  explanation={s.reason}
+                  realObservation={s.observation}
+                  assumptions={
+                    !plane && rotor.generator ? [...ROTOR_ASSUMPTIONS, ...POWER_ASSUMPTIONS] : []
+                  }
+                />
+                <Button variant="outline" onClick={() => set({ phase: "test" })}>
+                  Back to tests
+                </Button>
+              </div>
             </section>
           )}
         </div>
