@@ -59,6 +59,8 @@ import { allowedPlane, type PlaneSettings } from "@/lib/flight";
 import { ThoughtBox } from "./Companion";
 import { ideasFromParts } from "@/lib/companion";
 import { RealWindPanel } from "./RealWindPanel";
+import { EvidenceProofPanel, ExportNotebookButton } from "./EvidenceProofPanel";
+import type { VerifiedProof } from "@/lib/evidence";
 
 const PREDICTIONS = ["faster", "the same", "slower"] as const;
 const v3 = z.tuple([z.number(), z.number(), z.number()]);
@@ -158,6 +160,7 @@ const SELECT = "min-w-0 flex-1 rounded-md border bg-card px-2 py-1 text-sm";
 export function GraphLesson({ id, project: base }: { id: string; project: GraphProject }) {
   const [own, setOwn] = useState<GraphProject | null>(null);
   const [asks, setAsks] = useState(0);
+  const [proof, setProof] = useState<VerifiedProof | null>(null);
   const project = own ?? base;
   const baseIds = base.components.map((c) => c.id);
   const partNames = project.components.map((c) => c.name);
@@ -335,6 +338,14 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
   const driven = rotor.generator?.name ?? "generator";
   const k = project.controls;
   const limits = aimLimits(k);
+  const teacherLimitsText = [
+    `wind ${k.windMin}–${k.windMax} m/s`,
+    `blades ${k.bladeEdit ? `${k.bladeMin}–${k.bladeMax} cm` : `fixed at ${s.blade} cm`}`,
+    limits.pitchMin < limits.pitchMax ? `pitch ${limits.pitchMin}–${limits.pitchMax}°` : null,
+    limits.yawMax > 0 ? `angle to wind 0–${limits.yawMax}°` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const tune = (patch: Partial<Saved>) => set(allowedSettings(project, { ...s, ...patch }));
   const hasBlades = project.components.some((c) => c.shape === "blades");
   const bladeTuning = hasBlades && (
@@ -922,13 +933,7 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                     className="mt-2 rounded-lg border bg-card px-3 py-2 text-xs text-muted-foreground"
                     data-testid="teacher-limits"
                   >
-                    <strong className="text-foreground">Teacher limits:</strong> wind {k.windMin}–
-                    {k.windMax} m/s · blades{" "}
-                    {k.bladeEdit ? `${k.bladeMin}–${k.bladeMax} cm` : `fixed at ${s.blade} cm`}
-                    {limits.pitchMin < limits.pitchMax
-                      ? ` · pitch ${limits.pitchMin}–${limits.pitchMax}°`
-                      : ""}
-                    {limits.yawMax > 0 ? ` · angle to wind 0–${limits.yawMax}°` : ""}
+                    <strong className="text-foreground">Teacher limits:</strong> {teacherLimitsText}
                   </p>
                   <fieldset className="mt-3" disabled={s.runs.length > 0}>
                     <legend className="text-sm font-medium">
@@ -1042,6 +1047,7 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                       {comparePower(last[0], last[1])} You predicted “{s.prediction}”.
                     </p>
                   )}
+                  <EvidenceProofPanel runs={s.runs} onVerified={setProof} />
                   {k.targetRpm !== undefined && (
                     <p
                       className="mt-3 rounded-lg border p-3 text-sm"
@@ -1104,6 +1110,20 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <Button onClick={() => set({ phase: "real" })}>Make it real</Button>
+                <ExportNotebookButton
+                  title={project.title}
+                  grade={project.grade}
+                  objective={project.objective}
+                  teacherLimits={teacherLimitsText}
+                  prediction={s.prediction}
+                  runs={s.runs}
+                  proof={proof}
+                  explanation={s.reason}
+                  realObservation={s.observation}
+                  assumptions={
+                    !plane && rotor.generator ? [...ROTOR_ASSUMPTIONS, ...POWER_ASSUMPTIONS] : []
+                  }
+                />
                 <Button variant="outline" onClick={() => set({ phase: "assemble" })}>
                   Back to the build
                 </Button>
@@ -1162,6 +1182,25 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                 Saved only in this browser tab. The virtual test is a simplified model, so a real
                 build will not match it exactly.
               </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <ExportNotebookButton
+                  title={project.title}
+                  grade={project.grade}
+                  objective={project.objective}
+                  teacherLimits={teacherLimitsText}
+                  prediction={s.prediction}
+                  runs={s.runs}
+                  proof={proof}
+                  explanation={s.reason}
+                  realObservation={s.observation}
+                  assumptions={
+                    !plane && rotor.generator ? [...ROTOR_ASSUMPTIONS, ...POWER_ASSUMPTIONS] : []
+                  }
+                />
+                <Button variant="outline" onClick={() => set({ phase: "test" })}>
+                  Back to tests
+                </Button>
+              </div>
             </section>
           )}
         </div>
