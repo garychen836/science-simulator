@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Scene } from "@/components/makerlab/Scene";
 import { LESSON_ID } from "@/lib/session";
-import { BUILD_REQUEST_MAX, type GenerateBuildResult } from "@/lib/builder";
+import { BUILD_REQUEST_MAX, type GenerateBuildResult, type LessonDraft } from "@/lib/builder";
 import { generateBuild } from "@/lib/builder.functions";
 import { TeacherDesign } from "@/components/makerlab/TeacherDesign";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,7 @@ import { ActivityPicture, TeacherActivity } from "@/components/makerlab/SimpleWo
 import { ACTIVITIES, requestedActivity, type ActivitySpec } from "@/lib/activities";
 import { PROJECTS } from "@/lib/projects";
 import { createGraphProject, listPublishedProjects } from "@/lib/studio.functions";
-import { TURBINE_TEMPLATE } from "@/lib/graph";
+import { AIRPLANE_TEMPLATE, TURBINE_TEMPLATE } from "@/lib/graph";
 import { forgetProject, readProjects, type MyProject } from "@/lib/my-projects";
 import {
   PART_IDS,
@@ -64,6 +64,50 @@ export const Route = createFileRoute("/")({
 
 const EXAMPLE =
   "Build a water rocket so my class can test how changing water fill affects peak height, keeping air pressure fixed.";
+const LAMP_EXAMPLE =
+  "Build a simple LED lamp circuit so students can test how changing resistor values affects brightness.";
+const SOLAR_OVEN_DRAFT: LessonDraft = {
+  title: "Cardboard Solar Oven",
+  grade: "Grades 6–8",
+  objective:
+    "Compare how reflector angle and insulation affect heat retention in a simple solar cooker.",
+  concept:
+    "Sunlight reflects off foil flaps through a clear plastic window onto a dark inner box, while insulation slows heat loss.",
+  components: [
+    "Outer cardboard box",
+    "Inner dark-lined box",
+    "Aluminum foil reflector flap",
+    "Clear plastic window",
+    "Newspaper insulation",
+    "Prop stick",
+  ],
+  steps: [
+    "Line the smaller inner box with matte black paper to absorb sunlight.",
+    "Pack crumpled newspaper between the inner and outer boxes for insulation.",
+    "Cover the inner opening with clear plastic film to trap warm air.",
+    "Angle an aluminum-foil flap to bounce extra light into the box.",
+  ],
+  questions: [
+    "Why does the inner box use matte dark paper instead of white paper?",
+    "What changes if you leave a gap in the clear plastic cover?",
+    "How would you test one reflector angle against another fairly?",
+  ],
+  evidence: [
+    "Temperature readings over 15 minutes at two reflector angles",
+    "Comparison of heat retention with and without insulation",
+  ],
+  missing: [
+    "Thermal absorption and heat-loss physics model",
+    "Real sunlight irradiance and ambient temperature inputs",
+  ],
+  materials: [
+    "Two nested cardboard boxes",
+    "Aluminum foil",
+    "Black paper",
+    "Clear plastic wrap",
+    "Tape and scissors (with supervision)",
+  ],
+};
 
 function TeacherEntry() {
   const published = Route.useLoaderData();
@@ -87,18 +131,20 @@ function TeacherEntry() {
   const navigate = useNavigate();
   const createExample = useServerFn(createGraphProject);
   const example = useMutation({
-    mutationFn: () =>
-      createExample({
+    mutationFn: (kind: "turbine" | "airplane" = "turbine") => {
+      const template = kind === "airplane" ? AIRPLANE_TEMPLATE : TURBINE_TEMPLATE;
+      return createExample({
         data: {
-          title: TURBINE_TEMPLATE.title,
-          grade: TURBINE_TEMPLATE.grade,
-          objective: TURBINE_TEMPLATE.objective,
-          concept: "",
+          title: template.title,
+          grade: grade.trim() || template.grade,
+          objective: objective.trim() || template.objective,
+          concept: kind === "airplane" ? "model airplane glider" : "",
           components: ["example"],
           questions: [],
           example: true,
         },
-      }),
+      });
+    },
     onSuccess: (made) => {
       if (!made.ok) return void toast.error(made.message);
       void navigate({
@@ -134,7 +180,7 @@ function TeacherEntry() {
         <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(16rem,2fr)] lg:items-end">
           <div>
             <p className="font-mono text-xs uppercase tracking-widest text-primary">
-              A maker workshop for teachers and students
+              A hands-on science &amp; engineering workshop
             </p>
             <h1 className="mt-3 max-w-3xl text-4xl font-bold sm:text-6xl">
               Design it. Test it. Make it real.
@@ -214,7 +260,10 @@ function TeacherEntry() {
                     still
                   />
                 </div>
-                <p className="mt-3 font-mono text-xs text-primary">Grades {project.grades}</p>
+                <p className="mt-3 font-mono text-xs text-primary">
+                  Grades {project.grades} ·{" "}
+                  {isRocket(project.spec) ? "Vertical flight model" : "Motion & force model"}
+                </p>
                 <h3 className="mt-2 text-xl font-semibold">{project.spec.title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{project.spec.summary}</p>
                 <p className="mt-3 text-sm">
@@ -243,7 +292,9 @@ function TeacherEntry() {
                 <div className="h-48 overflow-hidden rounded-lg border">
                   <ActivityPicture kind={project.spec.kind} />
                 </div>
-                <p className="mt-3 font-mono text-xs text-primary">Grades 9–12 and college</p>
+                <p className="mt-3 font-mono text-xs text-primary">
+                  Grades 9–12 and college · Circuit &amp; current model
+                </p>
                 <h3 className="mt-2 text-xl font-semibold">{project.spec.title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{project.summary}</p>
                 <p className="mt-3 text-sm">
@@ -338,13 +389,22 @@ function TeacherEntry() {
               </label>
             </div>
             <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <button
-                type="button"
-                onClick={() => setText(EXAMPLE)}
-                className="text-left text-sm text-primary underline underline-offset-4"
-              >
-                Use an example request
-              </button>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                <button
+                  type="button"
+                  onClick={() => setText(LAMP_EXAMPLE)}
+                  className="text-left text-sm text-primary underline underline-offset-4"
+                >
+                  Try lamp circuit prompt (works locally)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setText(EXAMPLE)}
+                  className="text-left text-sm text-primary underline underline-offset-4"
+                >
+                  Try water rocket prompt
+                </button>
+              </div>
               <Button
                 type="submit"
                 size="lg"
@@ -357,18 +417,32 @@ function TeacherEntry() {
           </form>
           <div className="mt-4 flex flex-col gap-3 rounded-2xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <p className="text-sm">
-              <strong>Prefer to start from a finished example?</strong> Open Science Simulator’s reviewed
-              wind turbine on the workbench and change it into your own project. No AI is used.
+              <strong>Start from a reviewed starter or honest draft (no AI needed):</strong>{" "}
+              Open a simulated workbench or inspect how unsimulated projects stay visual-only.
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="shrink-0"
-              disabled={example.isPending}
-              onClick={() => example.mutate()}
-            >
-              <Wrench /> {example.isPending ? "Opening…" : "Open the example workbench"}
-            </Button>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={example.isPending}
+                onClick={() => example.mutate("turbine")}
+              >
+                <Wrench /> {example.isPending ? "Opening…" : "Wind turbine workbench"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={example.isPending}
+                onClick={() => example.mutate("airplane")}
+              >
+                Model airplane workbench
+              </Button>
+              <Button asChild variant="ghost">
+                <Link to="/project-draft" search={{ draft: JSON.stringify(SOLAR_OVEN_DRAFT) }}>
+                  Preview unsimulated guide <ArrowRight />
+                </Link>
+              </Button>
+            </div>
           </div>
         </section>
 
@@ -435,7 +509,7 @@ function TeacherEntry() {
             <h2 className="text-lg font-semibold">The design agent could not finish</h2>
             <p className="mt-1 text-sm">{result.message}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => example.mutate()} disabled={example.isPending}>
+              <Button variant="outline" onClick={() => example.mutate("turbine")} disabled={example.isPending}>
                 Open the example wind turbine
               </Button>
               <Button asChild variant="outline"><Link to="/workshop">Open the parts workshop</Link></Button>
