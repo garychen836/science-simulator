@@ -1,4 +1,5 @@
 import { BEST_PITCH_DEG, formatWatts, windPower, type WindRun } from "./turbine";
+import { LED_TYPES, lampResult, type ActivityRun } from "./activities";
 
 export const EVIDENCE_CLAIMS = [
   {
@@ -207,5 +208,83 @@ export function formatLabNotebook(input: {
   }
   lines.push("");
 
+  return lines.join("\n");
+}
+
+export function compareRealLampCurrent(simulatedMa: number, measuredMa: number): string {
+  if (!Number.isFinite(measuredMa) || measuredMa < 0) return "";
+  if (simulatedMa === 0 && measuredMa === 0) {
+    return "Both the model and your circuit measured 0 mA. Check whether the loop is open or whether the cell voltage is below the LED's forward voltage.";
+  }
+  if (simulatedMa === 0 && measuredMa > 0) {
+    return `The model predicted 0 mA, while your circuit measured ${measuredMa.toFixed(1)} mA. Two fresh AA cells often measure 3.1–3.2 V rather than exactly 3.0 V — could that extra voltage explain the difference?`;
+  }
+  const relDiff = (measuredMa - simulatedMa) / simulatedMa;
+  if (Math.abs(relDiff) <= 0.15) {
+    return `Your real reading (${measuredMa.toFixed(1)} mA) is close to the model (${simulatedMa.toFixed(1)} mA). Small differences are expected from ±5% resistor tolerance and LED forward-voltage spread.`;
+  }
+  if (relDiff < -0.15) {
+    return `Your real reading (${measuredMa.toFixed(1)} mA) is lower than the model (${simulatedMa.toFixed(1)} mA). What real-world effects — such as battery internal resistance, clip contact resistance, or a higher LED voltage drop — could reduce current?`;
+  }
+  return `Your real reading (${measuredMa.toFixed(1)} mA) is higher than the model (${simulatedMa.toFixed(1)} mA). Fresh AA cells can start above 3.0 V and real resistors have ±5% tolerance — what would measuring the cell voltage directly tell you?`;
+}
+
+export function formatLampNotebook(input: {
+  title: string;
+  objective: string;
+  allowedResistors: readonly number[];
+  runs: readonly ActivityRun[];
+  explanation: string;
+  measuredMa?: number | null;
+  assumptions: string;
+}): string {
+  const lines: string[] = [
+    `# Science Simulator Lab Notebook: ${input.title}`,
+    "",
+    `- **Learning objective:** ${input.objective}`,
+    `- **Teacher-allowed resistors:** ${input.allowedResistors.join(", ")} Ω`,
+    "",
+    "## Saved Circuit Tests",
+    "",
+  ];
+
+  if (input.runs.length === 0) {
+    lines.push("_No circuit tests recorded yet._", "");
+  } else {
+    lines.push(
+      "| Test | LED | Resistor | Switch | Return wire | Prediction | Calculated current | Status |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    );
+    input.runs.forEach((trial, index) => {
+      const lamp = lampResult(trial.settings);
+      const ledLabel = LED_TYPES[trial.settings.led ?? "red"].name;
+      lines.push(
+        `| ${index + 1} | ${ledLabel} | ${trial.settings.resistance} Ω | ${trial.settings.closed ? "Closed" : "Open"} | ${trial.settings.connected ? "Connected" : "Open"} | ${trial.prediction} | ${lamp.currentMa.toFixed(2)} mA | ${lamp.status} |`,
+      );
+    });
+    lines.push("");
+  }
+
+  lines.push(
+    "## Student Explanation",
+    "",
+    input.explanation.trim() || "_Not recorded yet._",
+    "",
+  );
+
+  if (typeof input.measuredMa === "number" && Number.isFinite(input.measuredMa) && input.measuredMa >= 0) {
+    const referenceRun = input.runs.at(-1);
+    const simulatedMa = referenceRun ? lampResult(referenceRun.settings).currentMa : 0;
+    const comparison = compareRealLampCurrent(simulatedMa, input.measuredMa);
+    lines.push(
+      "## Real Circuit Comparison",
+      "",
+      `- **Measured current:** ${input.measuredMa.toFixed(1)} mA`,
+      ...(comparison ? [`- **Comparison:** ${comparison}`] : []),
+      "",
+    );
+  }
+
+  lines.push("## Model Assumptions", "", input.assumptions.trim(), "");
   return lines.join("\n");
 }

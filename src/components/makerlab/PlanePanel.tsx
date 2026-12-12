@@ -17,6 +17,9 @@ import {
  * size, sees take-off speed against top speed, and records tests to compare.
  * It only draws `flightResult`; it holds no rule of its own.
  */
+type PlanePrediction = "yes" | "no" | "unsure";
+type RecordedPlaneRun = PlaneRun & { prediction?: PlanePrediction };
+
 export function PlanePanel({
   settings,
   onChange,
@@ -28,7 +31,8 @@ export function PlanePanel({
 }) {
   const s = allowedPlane(settings);
   const r = flightResult(s);
-  const [runs, setRuns] = useState<PlaneRun[]>([]);
+  const [runs, setRuns] = useState<RecordedPlaneRun[]>([]);
+  const [prediction, setPrediction] = useState<PlanePrediction | null>(null);
   const last = runs.slice(-2);
   const scale = 30;
   const X = (v: number) => 10 + (Math.min(v, scale) / scale) * 280;
@@ -131,18 +135,52 @@ export function PlanePanel({
       </p>
       {record && (
         <>
+          <fieldset className="mt-4">
+            <legend className="text-sm font-medium">
+              Predict first: will this airplane take off?
+            </legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(
+                [
+                  ["yes", "Yes"],
+                  ["no", "No"],
+                  ["unsure", "Not sure"],
+                ] as const
+              ).map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="sm"
+                  variant={prediction === value ? "default" : "outline"}
+                  aria-pressed={prediction === value}
+                  onClick={() => setPrediction(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
           <Button
             className="mt-3"
-            onClick={() =>
+            disabled={!prediction}
+            onClick={() => {
+              if (!prediction) return;
               setRuns(
                 [
                   ...runs,
-                  { ...s, takeoffSpeed: r.takeoffSpeed, topSpeed: r.topSpeed, flies: r.flies },
+                  {
+                    ...s,
+                    takeoffSpeed: r.takeoffSpeed,
+                    topSpeed: r.topSpeed,
+                    flies: r.flies,
+                    prediction,
+                  },
                 ].slice(-6),
-              )
-            }
+              );
+              setPrediction(null);
+            }}
           >
-            Record this test
+            {prediction ? "Record this test" : "Predict before you record"}
           </Button>
           {runs.length > 0 && (
             <table className="mt-3 w-full text-left text-sm">
@@ -155,21 +193,31 @@ export function PlanePanel({
                   <th scope="col">Take-off</th>
                   <th scope="col">Top speed</th>
                   <th scope="col">Flies</th>
+                  <th scope="col">Prediction</th>
                 </tr>
               </thead>
               <tbody>
-                {runs.map((run, i) => (
-                  <tr key={i}>
-                    <td>{i + 1}</td>
-                    <td>{run.thrust.toFixed(1)} N</td>
-                    <td>
-                      {run.span} × {run.chord} cm
-                    </td>
-                    <td>{run.takeoffSpeed.toFixed(1)} m/s</td>
-                    <td>{run.topSpeed.toFixed(1)} m/s</td>
-                    <td>{run.flies ? "Yes" : "No"}</td>
-                  </tr>
-                ))}
+                {runs.map((run, i) => {
+                  const outcome =
+                    run.prediction === "unsure" || !run.prediction
+                      ? "Not sure"
+                      : (run.prediction === "yes") === run.flies
+                        ? "Matched"
+                        : "Surprise";
+                  return (
+                    <tr key={i}>
+                      <td>{i + 1}</td>
+                      <td>{run.thrust.toFixed(1)} N</td>
+                      <td>
+                        {run.span} × {run.chord} cm
+                      </td>
+                      <td>{run.takeoffSpeed.toFixed(1)} m/s</td>
+                      <td>{run.topSpeed.toFixed(1)} m/s</td>
+                      <td>{run.flies ? "Yes" : "No"}</td>
+                      <td>{outcome}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

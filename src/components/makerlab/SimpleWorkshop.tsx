@@ -31,6 +31,7 @@ import {
 import { LAMP_EXPLANATION, LAMP_IDEAS } from "@/lib/companion";
 import { ThoughtBox } from "./Companion";
 import { LampDrawing } from "./PartDrawing";
+import { compareRealLampCurrent, formatLampNotebook, notebookFilename } from "@/lib/evidence";
 
 /** A fixed educational diagram, not an editable spatial canvas. */
 export function ActivityPicture({
@@ -402,6 +403,7 @@ export function SimpleWorkshop({ initial }: { initial: ActivitySpec }) {
   const [runs, setRuns] = useState<ActivityRun[]>([]);
   const [prediction, setPrediction] = useState<"yes" | "no" | "unsure" | "">("");
   const [explanation, setExplanation] = useState("");
+  const [measuredMa, setMeasuredMa] = useState("");
   const [ready, setReady] = useState(false);
   const [moving, setMoving] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -471,6 +473,35 @@ export function SimpleWorkshop({ initial }: { initial: ActivitySpec }) {
       : 100;
   const comparison =
     runs.length === 2 ? compareActivity(initial.kind, runs[0]!.settings, runs[1]!.settings) : null;
+  const parsedMeasured =
+    measuredMa.trim() !== "" && Number.isFinite(Number(measuredMa)) && Number(measuredMa) >= 0
+      ? Number(measuredMa)
+      : null;
+  const realLampCheck =
+    initial.kind === "lamp" && parsedMeasured !== null
+      ? compareRealLampCurrent(lampResult(settings).currentMa, parsedMeasured)
+      : "";
+  const exportLampNotebook = () => {
+    const markdown = formatLampNotebook({
+      title: initial.title,
+      objective: initial.objective,
+      allowedResistors: resistorChoices(initial),
+      runs,
+      explanation,
+      measuredMa: parsedMeasured,
+      assumptions:
+        "Ideal 3 V cell and a fixed forward voltage for the chosen LED (red 2.0 V, green 2.2 V, blue 3.0 V). Current = (3 V − LED voltage) / resistance.",
+    });
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = notebookFilename(initial.title);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
   return (
     <main className="paper-grid min-h-screen">
       <div className="mx-auto max-w-4xl px-4 py-8">
@@ -859,6 +890,13 @@ export function SimpleWorkshop({ initial }: { initial: ActivitySpec }) {
                 Saved in this browser tab only. Your explanation and tests are never put in lesson
                 links.
               </p>
+              {initial.kind === "lamp" && (
+                <div className="mt-3">
+                  <Button type="button" size="sm" variant="outline" onClick={exportLampNotebook}>
+                    Export lab notebook
+                  </Button>
+                </div>
+              )}
               <details className="mt-3">
                 <summary className="cursor-pointer text-primary">Give me a hint</summary>
                 <p className="mt-2 text-sm">
@@ -915,6 +953,32 @@ export function SimpleWorkshop({ initial }: { initial: ActivitySpec }) {
                   <strong>Wires:</strong> three 15 cm jumper wires or crocodile-clip leads.
                 </li>
               </ul>
+            </div>
+            <div className="mt-4 rounded-lg border bg-background p-3">
+              <Label htmlFor="real-lamp-ma">
+                Compare with your real circuit (optional, mA)
+              </Label>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <Input
+                  id="real-lamp-ma"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  placeholder="e.g. 4.2"
+                  className="max-w-40 bg-card"
+                  value={measuredMa}
+                  onChange={(e) => setMeasuredMa(e.target.value)}
+                />
+                <span className="text-xs text-muted-foreground">
+                  Measure in series with a multimeter set to mA under teacher supervision. Model
+                  expects {lampResult(settings).currentMa.toFixed(2)} mA for current settings.
+                </span>
+              </div>
+              {realLampCheck && (
+                <p role="status" className="mt-2 rounded-md bg-accent p-2.5 text-sm">
+                  {realLampCheck}
+                </p>
+              )}
             </div>
           </section>
         )}

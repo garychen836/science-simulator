@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  compareRealLampCurrent,
   formatLabNotebook,
+  formatLampNotebook,
   notebookFilename,
   verifyWindEvidence,
 } from "@/lib/evidence";
@@ -74,5 +76,46 @@ describe("formatLabNotebook and notebookFilename", () => {
     expect(md).toContain("Doubling wind speed raises power strongly.");
     expect(md).toContain("Box fan gave 2.4 V.");
     expect(md).toContain("Air density is 1.2 kg/m³.");
+  });
+});
+
+describe("compareRealLampCurrent and formatLampNotebook", () => {
+  it("explains close, lower, higher, and zero multimeter readings", () => {
+    expect(compareRealLampCurrent(4.5, 4.4)).toMatch(/close to the model/i);
+    expect(compareRealLampCurrent(4.5, 3.1)).toMatch(/battery internal resistance|contact resistance/i);
+    expect(compareRealLampCurrent(4.5, 5.8)).toMatch(/above 3\.0 V/i);
+    expect(compareRealLampCurrent(0, 0)).toMatch(/measured 0 mA/i);
+    expect(compareRealLampCurrent(0, 1.2)).toMatch(/3\.1–3\.2 V/i);
+  });
+
+  it("formats a complete Lamp markdown notebook with real multimeter comparison", () => {
+    const md = formatLampNotebook({
+      title: "Lamp",
+      objective: "Explain why resistance changes current.",
+      allowedResistors: [100, 220],
+      runs: [
+        {
+          prediction: "yes",
+          settings: {
+            resistance: 220,
+            led: "red",
+            closed: true,
+            sensor: true,
+            stopCm: 20,
+            connected: true,
+          },
+        },
+      ],
+      explanation: "Larger resistance reduced current.",
+      measuredMa: 4.1,
+      assumptions: "Ideal 3 V cell.",
+    });
+
+    expect(md).toContain("# Science Simulator Lab Notebook: Lamp");
+    expect(md).toContain("100, 220 Ω");
+    expect(md).toContain("4.55 mA");
+    expect(md).toContain("4.1 mA");
+    expect(md).toContain("Larger resistance reduced current.");
+    expect(md).toContain("Ideal 3 V cell.");
   });
 });
