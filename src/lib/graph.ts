@@ -512,6 +512,15 @@ export type Rotor = {
  * Which parts turn. A part turns only if every one of its connections is a
  * rotating one and a chain of rotating connections joins it to the blades.
  */
+/**
+ * Interim name rule for the turbine power test and the real-build guide: a part counts as a
+ * generator when its name says generator, dynamo or alternator ("Generator 1", "DC generator"),
+ * unless it is a housing, cover, case or mount for one.
+ */
+export const GENERATOR_NAME =
+  /^(?!.*\b(?:housing|cover|case|casing|mount|bracket)\b).*\b(?:generator|dynamo|alternator)s?\b/i;
+export const isGeneratorName = (name: string) => GENERATOR_NAME.test(name.trim());
+
 export function rotorOf(project: GraphProject): Rotor {
   const blades = project.components.find((c) => c.shape === "blades") ?? null;
   const none = (reason: string): Rotor => ({ spins: [], blades, path: [], driven: false, generator: null, reason });
@@ -544,7 +553,7 @@ export function rotorOf(project: GraphProject): Rotor {
         queue.push(other);
       } else {
         const endpoint = project.components.find((c) => c.id === other);
-        if (link.joint === "rotating" && endpoint?.shape === "cylinder" && /\b(?:generator|dynamo|alternator)$/i.test(endpoint.name.trim())) generator = endpoint;
+        if (link.joint === "rotating" && endpoint?.shape === "cylinder" && isGeneratorName(endpoint.name)) generator = endpoint;
         if (!driven) {
           driven = true;
           path.push(name(other));
@@ -559,7 +568,9 @@ export function rotorOf(project: GraphProject): Rotor {
     driven,
     generator,
     reason: driven
-      ? ""
+      ? generator
+        ? ""
+        : "Nothing named “Generator” is turned by the shaft. Connect the shaft to a stationary cylinder named “Generator” with a turning joint."
       : "The turning parts do not reach a part that is held still, so nothing is being driven.",
   };
 }
@@ -1193,7 +1204,7 @@ const WORKING_PARTS: {
 }[] = [
   {
     kind: "motor",
-    match: /\b(?:generator|dynamo|alternator)\s*$/i,
+    match: GENERATOR_NAME,
     text: "Use a small 3–6 V DC hobby motor as the generator (about 2.5 cm across, 2 mm shaft), from a broken toy or an electronics kit. Turning its shaft makes a voltage across its two terminals.",
     steps: [
       "Hold the motor inside the housing with tape or a cable tie, shaft pointing at the rotor.",

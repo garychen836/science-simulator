@@ -2,6 +2,7 @@ import { headOnWind, pitchShare } from "@/lib/turbine";
 import { describe, expect, it } from "vitest";
 import {
   TURBINE_TEMPLATE,
+  isGeneratorName,
   allowedSettings,
   attachChoices,
   canAttach,
@@ -512,5 +513,15 @@ describe("free workbench", () => {
     const t = big.components.find((c) => c.id === "tower")!;
     expect(t.size.w).toBe(sizeRange(tower.size.w).max);
     expect(t.size.h).toBe(sizeRange(tower.size.h).min);
+  });
+  it("recognises generator names but not housings", () => {
+    for (const name of ["Generator", "Generator 1", "DC generator", "Dynamo", "Alternator (small)"])
+      expect(isGeneratorName(name)).toBe(true);
+    for (const name of ["Generator housing", "Generator mount", "Bearing", "DC motor"])
+      expect(isGeneratorName(name)).toBe(false);
+    const renamed: GraphProject = { ...T, components: T.components.map((c) => c.id === "generator" ? { ...c, name: "Generator 1" } : c) };
+    expect(rotorOf(renamed).generator?.name).toBe("Generator 1");
+    const housing: GraphProject = { ...T, components: T.components.map((c) => c.id === "generator" ? { ...c, name: "Generator housing" } : c) };
+    expect(rotorOf(housing).reason).toMatch(/named “Generator”/);
   });
 });

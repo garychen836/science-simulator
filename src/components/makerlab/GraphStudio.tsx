@@ -292,7 +292,7 @@ export function GraphStudio({
               ? "Engine thrust and wing size decide take-off speed and top speed, using a simplified, checked flight model."
               : simulated
                 ? "Wind speed and blade length change rotor speed and generated power, using a simplified, checked teaching model."
-                : `No test available: ${rotor.reason}`}
+                : `No test available: ${rotor.reason || "fix the problems listed in the checks first."}`}
           </p>
           {simulated && !plane && rotor.blades && (
             <p className="mt-2 text-sm" data-testid="studio-power">
