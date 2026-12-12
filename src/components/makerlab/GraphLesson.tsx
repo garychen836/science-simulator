@@ -58,6 +58,7 @@ import { PlanePanel } from "./PlanePanel";
 import { allowedPlane, type PlaneSettings } from "@/lib/flight";
 import { ThoughtBox } from "./Companion";
 import { ideasFromParts } from "@/lib/companion";
+import { RealWindPanel } from "./RealWindPanel";
 
 const PREDICTIONS = ["faster", "the same", "slower"] as const;
 const v3 = z.tuple([z.number(), z.number(), z.number()]);
@@ -957,6 +958,11 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                       unit=" m/s"
                       note="changes the test"
                       onChange={(n) => tune({ wind: n })}
+                    />
+                    <RealWindPanel
+                      min={k.windMin}
+                      max={k.windMax}
+                      onUse={(n) => tune({ wind: n })}
                     />
                     {limits.yawMax > 0 && (
                       <Tune
