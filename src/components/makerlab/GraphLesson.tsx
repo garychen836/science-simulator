@@ -45,12 +45,11 @@ import {
   POWER_ASSUMPTIONS,
   ROTOR_ASSUMPTIONS,
   challengeResult,
-  comparePower,
-  compareWind,
   formatWatts,
   rotorRpm,
   windPower,
 } from "@/lib/turbine";
+import { compareInvestigation, INVESTIGATION_VARIABLES, type InvestigationVariable, type InvestigationOutcome } from "@/lib/investigation";
 import { Scene, usePrefersReducedMotion } from "./Scene";
 import { ShapeDrawing } from "./PartDrawing";
 import { PowerPanel } from "./PowerPanel";
@@ -73,6 +72,8 @@ const savedSchema = z.object({
   pitch: z.number(),
   yaw: z.number(),
   prediction: z.enum(PREDICTIONS).nullable(),
+  investigationVariable: z.enum(["wind", "blade", "pitch", "yaw"]).optional(),
+  investigationOutcome: z.enum(["rpm", "power"]).optional(),
   runs: z
     .array(
       z.object({
@@ -334,6 +335,8 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
   const driven = rotor.generator?.name ?? "generator";
   const k = project.controls;
   const limits = aimLimits(k);
+  const investigationOptions = (Object.entries(INVESTIGATION_VARIABLES) as [InvestigationVariable, string][]).filter(([key]) => key === 'wind' ? k.windMin < k.windMax : key === 'blade' ? k.bladeEdit && k.bladeMin < k.bladeMax : key === 'pitch' ? limits.pitchMin < limits.pitchMax : limits.yawMax > 0);
+  const investigationVariable = investigationOptions.some(([key]) => key === s.investigationVariable) ? s.investigationVariable! : investigationOptions[0]?.[0] ?? 'wind';
   const tune = (patch: Partial<Saved>) => set(allowedSettings(project, { ...s, ...patch }));
   const hasBlades = project.components.some((c) => c.shape === "blades");
   const bladeTuning = hasBlades && (
@@ -929,9 +932,23 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                       : ""}
                     {limits.yawMax > 0 ? ` · angle to wind 0–${limits.yawMax}°` : ""}
                   </p>
-                  <fieldset className="mt-3" disabled={s.runs.length > 0}>
+                  <p className="mt-3 text-sm">1. Record a starting test. 2. Choose one variable and predict. 3. Change that variable and record another test. Live results remain visible while you explore.</p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <label className="text-sm">Change one thing
+                      <select className="mt-1 block w-full rounded-md border bg-card p-2" value={investigationVariable} disabled={s.runs.length > 1 || investigationOptions.length === 0} onChange={(e) => set({ investigationVariable: e.target.value as InvestigationVariable })}>
+                        {investigationOptions.length === 0 && <option value="wind">No modeled variables enabled by teacher</option>}
+                        {investigationOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-sm">Observe
+                      <select className="mt-1 block w-full rounded-md border bg-card p-2" value={s.investigationOutcome ?? 'rpm'} disabled={s.runs.length > 1} onChange={(e) => set({ investigationOutcome: e.target.value as InvestigationOutcome })}>
+                        <option value="rpm">Rotor speed</option><option value="power">Electrical power</option>
+                      </select>
+                    </label>
+                  </div>
+                  <fieldset className="mt-3" disabled={s.runs.length === 0 || s.runs.length > 1}>
                     <legend className="text-sm font-medium">
-                      Predict first: if the wind gets faster, the rotor will turn…
+                      Predict: after your change, the selected result will be…
                     </legend>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {PREDICTIONS.map((p) => (
@@ -942,7 +959,7 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                           aria-pressed={s.prediction === p}
                           onClick={() => set({ prediction: p })}
                         >
-                          {p}
+                          {p === 'faster' ? 'higher' : p === 'slower' ? 'lower' : p}
                         </Button>
                       ))}
                     </div>
@@ -986,7 +1003,7 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                       shown slowed down.
                     </p>
                     <Button
-                      disabled={!s.prediction}
+                      disabled={s.runs.length >= 2 || (s.runs.length > 0 && !s.prediction)}
                       onClick={() =>
                         set({
                           runs: [
@@ -996,7 +1013,7 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                         })
                       }
                     >
-                      {s.prediction ? "Record this test" : "Predict before you record"}
+                      {s.runs.length >= 2 ? "Start a new comparison below" : s.runs.length === 0 ? "Record starting test" : s.prediction ? "Record this test" : "Choose your prediction first"}
                     </Button>
                   </div>
                   {s.runs.length > 0 && (
@@ -1030,12 +1047,12 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                       </tbody>
                     </table>
                   )}
-                  {last.length === 2 && last[0] && last[1] && (
+                  {last.length === 2 && last[0] && last[1] && s.prediction && (
                     <p className="mt-3 rounded-lg bg-accent p-3 text-sm" role="status">
-                      <strong>Compare your last two tests:</strong> {compareWind(last[0], last[1])}{" "}
-                      {comparePower(last[0], last[1])} You predicted “{s.prediction}”.
+                      <strong>Compare your last two tests:</strong> {compareInvestigation(last[0], last[1], investigationVariable, s.investigationOutcome ?? 'rpm', s.prediction).text}
                     </p>
                   )}
+                  {s.runs.length >= 2 && <Button className="mt-3" size="sm" variant="outline" onClick={() => set({ runs: [s.runs[s.runs.length - 1]!], prediction: null })}>Use latest test as a new starting point</Button>}
                   {k.targetRpm !== undefined && (
                     <p
                       className="mt-3 rounded-lg border p-3 text-sm"
@@ -1084,7 +1101,7 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                 </>
               )}
               <Label htmlFor="reason" className="mt-5 block">
-                Explain in your own words: {project.objective}
+                What did you observe? What one change would you try next, and why?
               </Label>
               <Textarea
                 id="reason"
