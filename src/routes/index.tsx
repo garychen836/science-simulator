@@ -234,7 +234,17 @@ function TeacherEntry() {
             Start with a project. Assemble its parts, predict what will happen, then change one
             setting and compare two tests.
           </p>
-          <article className="mt-5 rounded-xl border bg-card p-5">
+          <article className="mt-5 grid gap-5 rounded-xl border bg-card p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-center">
+            <div className="h-48 overflow-hidden rounded-lg border bg-[#123634]">
+              <img
+                src="/reactor-lab/media/intros/distek-intro.jpg"
+                alt="Bioreactor schematic: a nutrient feed bottle, a 2 L glass vessel with cells, and a temperature controller"
+                className="h-full w-full origin-[50%_74%] scale-[1.45] object-cover"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+            <div>
             <p className="font-mono text-xs uppercase text-primary">Biology · Reactor Studio</p>
             <h3 className="mt-2 text-xl font-semibold">Explore a bioreactor</h3>
             <p className="mt-2 text-sm text-muted-foreground">Investigate how a bioreactor makes and collects a product, take simulated samples, and explain your decisions. The demonstration uses synthetic teaching data.</p>
@@ -242,6 +252,7 @@ function TeacherEntry() {
               <Button asChild><a href="/reactor-lab/water-manufacturing.html?device=distek&amp;view=lessons">Explore reactor lessons <ArrowRight /></a></Button>
               <Button asChild variant="outline"><a href="/reactor-lab/water-manufacturing.html?device=cytiva">Try the collection simulation</a></Button>
               {import.meta.env.DEV && <Button asChild variant="outline"><a href="http://127.0.0.1:4176/">Open instrument workbench (local demo)</a></Button>}
+            </div>
             </div>
           </article>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
