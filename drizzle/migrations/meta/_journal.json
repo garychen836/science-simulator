@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797101404579,
+      "tag": "0000_create_maker_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797105907400,
+      "tag": "0001_create_launch_boards",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797106288474,
+      "tag": "0002_publish_maker_projects",
+      "breakpoints": true
+    }
+  ]
+}
