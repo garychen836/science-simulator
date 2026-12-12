@@ -54,7 +54,7 @@ function ProjectDraft() {
       </p>
       <h1 className="text-3xl font-bold">{draft.title}</h1>
       <p>
-        Grade {draft.grade} · {draft.objective}
+        {/^grade/i.test(draft.grade) ? draft.grade : `Grade ${draft.grade}`} · {draft.objective}
       </p>
       <DraftConcept draft={draft} />
       <h2 className="text-xl font-semibold">Proposed steps for discussion</h2>
