@@ -1008,6 +1008,7 @@ export function GraphLesson({ id, project: base }: { id: string; project: GraphP
                       pitch={s.pitch}
                       yaw={s.yaw}
                       driven={driven}
+                      reveal={s.runs.length >= 2}
                     />
                     <p className="text-xs text-muted-foreground">
                       Illustrative teaching model, not real turbine performance. The spinning is

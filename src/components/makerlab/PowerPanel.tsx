@@ -19,6 +19,7 @@ export function PowerPanel({
   pitch = BEST_PITCH_DEG,
   yaw = 0,
   driven = "generator",
+  reveal = true,
 }: {
   wind: number;
   blade: number;
@@ -27,6 +28,8 @@ export function PowerPanel({
   /** Angle between the rotor's axis and the wind, in degrees. */
   yaw?: number;
   driven?: string;
+  /** Open the "how power scales" explanation. Lessons pass false until the student has tested. */
+  reveal?: boolean;
 }) {
   const aim = { pitch, yaw };
   const power = windPower(wind, blade, aim);
@@ -177,13 +180,20 @@ export function PowerPanel({
         {yaw > 0 ? `${wind} × cos ${yaw}° = ${power.headOn.toFixed(2)}` : wind} m/s)³ ={" "}
         {formatWatts(power.wind)}
       </p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Blade circle area = π × blade length². Double the wind speed and the power is 8 times
-        larger. Double the blade length and it is 4 times larger. Turn the rotor away from the wind
-        and only wind speed × cos(angle) counts, so power falls with cos³. Blade pitch sets how much
-        the rotor captures: none when flat, most near {BEST_PITCH_DEG}°, less again when steep.
-        Illustrative model, not a real turbine’s output.
-      </p>
+      <details className="mt-1 text-sm text-muted-foreground" open={reveal}>
+        <summary className="cursor-pointer">
+          {reveal
+            ? "How the model scales power"
+            : "How the model scales power (predict and test first, then check here)"}
+        </summary>
+        <p className="mt-1">
+          Blade circle area = π × blade length². Double the wind speed and the power is 8 times
+          larger. Double the blade length and it is 4 times larger. Turn the rotor away from the
+          wind and only wind speed × cos(angle) counts, so power falls with cos³. Blade pitch sets
+          how much the rotor captures: none when flat, most near {BEST_PITCH_DEG}°, less again when
+          steep. Illustrative model, not a real turbine’s output.
+        </p>
+      </details>
     </div>
   );
 }

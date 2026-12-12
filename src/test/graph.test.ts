@@ -525,3 +525,12 @@ describe("free workbench", () => {
     expect(rotorOf(housing).reason).toMatch(/named “Generator”/);
   });
 });
+
+describe("starting wind", () => {
+  it("starts students at a moderate breeze within teacher limits", () => {
+    expect(allowedSettings(T, {}).wind).toBe(6);
+    const calm = { ...T, controls: { ...T.controls, windMin: 0, windMax: 4 } };
+    expect(allowedSettings(calm, {}).wind).toBe(4);
+    expect(allowedSettings(T, { wind: 2 }).wind).toBe(2);
+  });
+});

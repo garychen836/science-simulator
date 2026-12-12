@@ -1095,6 +1095,9 @@ const within = (n: number, lo: number, hi: number) =>
   Math.min(Math.max(lo, hi), Math.max(Math.min(lo, hi), n));
 
 /** Student choices, held inside the teacher's limits; fixed values stay the teacher's. */
+/** A moderate breeze, so a student's first look shows the rotor turning (kept within teacher limits). */
+export const STARTING_WIND_MS = 6;
+
 export function allowedSettings(
   project: GraphProject,
   wanted: Partial<StudentSettings>,
@@ -1109,7 +1112,7 @@ export function allowedSettings(
       within(wanted.pitch ?? blades?.pitch ?? PITCH_DEFAULT, aim.pitchMin, aim.pitchMax),
     ),
     yaw: Math.round(within(wanted.yaw ?? 0, 0, aim.yawMax)),
-    wind: within(wanted.wind ?? k.windMin, k.windMin, k.windMax),
+    wind: within(wanted.wind ?? STARTING_WIND_MS, k.windMin, k.windMax),
     blade: k.bladeEdit && blades ? within(wanted.blade ?? blade, k.bladeMin, k.bladeMax) : blade,
     count: k.countEdit && blades ? within(Math.round(wanted.count ?? count), 2, 4) : count,
   };
