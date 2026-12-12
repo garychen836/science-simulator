@@ -21,7 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { Scene, usePrefersReducedMotion } from "@/components/makerlab/Scene";
 import { LaunchDrawing, PartDrawing } from "@/components/makerlab/PartDrawing";
 import { WorkshopRunStage } from "@/components/makerlab/WorkshopRunStage";
-import { ModelNotes, RealCompare, RunCheck, StepGuide } from "@/components/makerlab/RunCheck";
+import { ModelNotes, PrintBuildSheet, RealCompare, RunCheck, StepGuide } from "@/components/makerlab/RunCheck";
 import { MAX_FORCE_N, MIN_FORCE_N } from "@/lib/physics";
 import {
   EMPTY_BUILD,
@@ -1141,6 +1141,7 @@ function KitWorkshop() {
             : ""}
           . The virtual test does not verify a real build.
         </p>
+        <PrintBuildSheet spec={spec} />
         <ul className="mt-3 space-y-3 text-sm" data-testid="real-parts">
           {knownParts(spec.parts).map((id) => (
             <li key={id} className="flex flex-wrap items-center gap-3 sm:flex-nowrap">

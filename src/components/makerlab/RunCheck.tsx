@@ -1,9 +1,10 @@
 import { useId, useState } from "react";
-import { Check, CircleHelp, Info, Lightbulb, Ruler } from "lucide-react";
+import { Check, CircleHelp, Info, Lightbulb, Printer, Ruler } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { KitDesign, KitTrial } from "@/lib/kit";
+import type { BuildSpec, KitDesign, KitTrial } from "@/lib/kit";
+import { buildSheet, buildSheetHtml } from "@/lib/build-sheet";
 import { modelNotes, realComparison, runCheck, type WorkshopStep } from "@/lib/reflection";
 
 /** Closes the predict → test loop: guess vs. result, then questions (no answers). */
@@ -187,5 +188,26 @@ export function StepGuide({ steps }: { steps: WorkshopStep[] }) {
         </p>
       )}
     </nav>
+  );
+}
+
+/** Prints a one-page build sheet (parts, prediction, measurement table, safety) for the real build. */
+export function PrintBuildSheet({ spec }: { spec: BuildSpec }) {
+  const print = () => {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
+    frame.srcdoc = buildSheetHtml(buildSheet(spec));
+    frame.onload = () => {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+      setTimeout(() => frame.remove(), 1000);
+    };
+    document.body.appendChild(frame);
+  };
+  return (
+    <Button variant="outline" className="mt-3" onClick={print} data-testid="print-build-sheet">
+      <Printer aria-hidden /> Print my build sheet
+    </Button>
   );
 }
